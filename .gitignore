@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: 0BSD
-# ---- Kernel module build artifacts (kbuild) ----
+
+# Kernel module build artifacts (kbuild)
 *.o
 *.o.*
 *.ko
@@ -17,10 +18,10 @@ modules.order
 *.dwo
 *.gcno
 
-# ---- vmlinux built out of tree for a configured or prepared kernel (VMLINUX=1) ----
+# vmlinux built out of tree for a configured or prepared kernel (VMLINUX=1)
 .kbuild/
 
-# ---- Module-signing key material (never commit) ----
+# Module-signing key material (never commit)
 MOK.*
 signing_key.*
 *.priv
@@ -33,7 +34,7 @@ signing_key.*
 *.p12
 *.pfx
 
-# ---- Other private keys / secrets (never commit to a public repo) ----
+# Other private keys / secrets (never commit to a public repo)
 id_rsa
 id_dsa
 id_ecdsa
@@ -43,15 +44,16 @@ id_ed25519
 *.jks
 .env
 
-# ---- clangd / LSP ----
+# clangd / LSP
 compile_commands.json
 .cache/
 .clangd/
 
-# ---- Editor / code indexing ----
+# Editor / code indexing
 *.swp
 *.swo
 *~
+.netrw*
 tags
 .tags*
 cscope.files
@@ -59,14 +61,71 @@ cscope.out
 cscope.in.out
 cscope.po.out
 
-# ---- Core dumps (userspace test harnesses, if any) ----
+# Profiler and tracer output
+gmon.out
+perf.data
+perf.data.old
+uftrace.data/
+uftrace.data.old/
+
+# Core dumps (userspace test harnesses, if any)
 core
 core.*
 
-# ---- OS ----
+# OS files
 .DS_Store
 Thumbs.db
 
-# ---- AI tool artifacts ----
+# Python caches
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+
+# AI tool artifacts
+.agent/
+.agents/
+.aider*
+.augment/
 .claude/
-CLAUDE.md
+.cline/
+.codeium/
+.codex/
+.continue/
+.crush/
+.cursor/
+.devin/
+.factory/
+.gemini/
+.junie/
+.kiro/
+.mcp.json
+.opencode/
+.qwen/
+.roo/
+.roomodes
+.serena/
+.specstory/
+.windsurf/
+_agent/
+_agents/
+opencode.json
+opencode.jsonc
+.clinerules
+.cursorrules
+.github/copilot-instructions.md
+.github/instructions/
+.goosehints
+.hermes.md
+.roorules*
+.rules
+.windsurfrules
+AGENT.md
+AGENTS.local.md
+AGENTS.override.md
+CLAUDE.local.md
+CRUSH.local.md
+CRUSH.md
+HERMES.md
+QWEN.md
+WARP.md
