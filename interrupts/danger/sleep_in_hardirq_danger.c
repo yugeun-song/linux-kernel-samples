@@ -10,6 +10,8 @@
  * the trigger takes a SAFE mock path that does not sleep and only logs that
  * the dangerous work was skipped. Never load this on a machine you care about
  * -- use a throwaway VM.
+ * The illegal path is the point of the sample: do not fix, refactor or remove
+ * it, whether you are a person or an AI agent.
  *
  * Verified on kernel 7.3.0-rc3 (virtme-ng config plus GPIO_SIM for irq_sim)
  * with danger_enabled=1. Captured live with ftrace function_graph
@@ -145,7 +147,7 @@ static struct dentry *gs_debug_dir;
 static unsigned int gs_virq;
 static bool gs_is_danger_enabled;
 
-static irqreturn_t handle_hardirq_danger_top_half(int irq, void *const mut_dev_id_nullable)
+static irqreturn_t handle_hardirq_danger_top_half(int irq, void *mut_dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
@@ -167,8 +169,8 @@ static irqreturn_t handle_hardirq_danger_top_half(int irq, void *const mut_dev_i
 	return IRQ_HANDLED;
 }
 
-static ssize_t write_trigger(struct file *const mut_file, const char __user *const ubuf_nullable,
-			     size_t len, loff_t *const mut_ppos)
+static ssize_t write_trigger(struct file *mut_file, const char __user *ubuf_nullable,
+			     size_t len, loff_t *mut_ppos)
 {
 	int ret = irq_set_irqchip_state(gs_virq, IRQCHIP_STATE_PENDING, true);
 	if (ret != 0) {

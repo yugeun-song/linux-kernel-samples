@@ -19,7 +19,7 @@
 static struct irq_domain *gs_sim_domain;
 static unsigned int gs_virq;
 
-static irqreturn_t handle_threaded_irq_top_half(int irq, void *const mut_dev_id_nullable)
+static irqreturn_t handle_threaded_irq_top_half(int irq, void *mut_dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
@@ -28,7 +28,7 @@ static irqreturn_t handle_threaded_irq_top_half(int irq, void *const mut_dev_id_
 	return IRQ_WAKE_THREAD;
 }
 
-static irqreturn_t run_threaded_irq_bottom_half(int irq, void *const mut_dev_id_nullable)
+static irqreturn_t run_threaded_irq_bottom_half(int irq, void *mut_dev_id_nullable)
 {
 	pr_info("bottom half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",

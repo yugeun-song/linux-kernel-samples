@@ -13,7 +13,7 @@
 static struct timer_list gs_tick_timer;
 static size_t gs_tick_count;
 
-static void run_timer_softirq_bottom_half(struct timer_list *const mut_timer)
+static void run_timer_softirq_bottom_half(struct timer_list *mut_timer)
 {
 	pr_info("bottom half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
