@@ -2,7 +2,7 @@
 
 > **Disclaimer.** These are out-of-tree Linux kernel modules written for learning. A kernel-space bug can hang or panic the machine. Load them only in a throwaway VM or on a spare kernel you can afford to crash. Provided "as is" under 0BSD ([`LICENSE`](LICENSE)) with no warranty; you build, load, and run these modules at your own risk.
 
-Runnable Linux kernel modules that each isolate one kernel mechanism (data structures, per-CPU kthreads, hardirqs, softirqs, workqueues, locking, and atomic-context hazards) and explain their behavior through `dmesg`.
+Runnable Linux kernel modules that each isolate one kernel mechanism (data structures, per-CPU kthreads, hardirqs, softirqs, workqueues, locking, atomic-context hazards, and debugfs) and explain their behavior through `dmesg` or debugfs files.
 
 ## Targets
 
@@ -19,6 +19,7 @@ Each sample lives at `<theme>/[<group>/]<name>.c` and builds `<name>.ko` beside 
 | Path | Contents |
 |---|---|
 | `data_structure/` | `container_of`, `list` (`list_head` operations) |
+| `debug/` | `debugfs_demo` (enable or disable access to a stored message from the shell) |
 | `smp/percpu/` | `percpu_parallel` (per-CPU counters + hotplug-safe smpboot kthreads) |
 | `interrupts/hardirq/` | `hardirq`, `irq_none`, `disable_irq` |
 | `interrupts/deferred/` | `tasklet`, `bh_workqueue` (6.9+), `workqueue_sample`, `threaded_irq`, `timer_softirq`, `net_rx_softirq` |
@@ -71,6 +72,39 @@ sudo rmmod container_of
 - `interrupts/danger/` modules load safely unarmed; arming them via debugfs (`danger_enabled=1`, `trigger=1`) intentionally sleeps in atomic context and will panic/hang the guest.
 - `net_rx_softirq` logs every 16th inbound IPv4 TCP packet (e.g. repeated `curl http://127.0.0.1/`).
 - Live module section addresses for `gdb` (`add-symbol-file`) are in `/proc/kallsyms`, `/proc/modules`, and `/sys/module/<name>/sections/.text`.
+
+### Control access to a debugfs message
+
+`debugfs_demo` needs `CONFIG_DEBUG_FS`. It creates two files under `/sys/kernel/debug/debugfs_demo`.
+
+| File | Behavior |
+|---|---|
+| `message` | Read or replace the stored line of up to 62 bytes while enabled. The 64-byte capacity reserves one byte each for the trailing newline and NUL. Write a newline by itself to clear the message. It starts empty. |
+| `enabled` | Read or write the enable state. It starts at `0`. Write `1` to allow message reads and writes or `0` to block them. |
+
+`enabled` accepts exactly `0` or `1`, with an optional trailing newline. An invalid write leaves the enable state unchanged. Disabling access keeps the stored message.
+
+```bash
+make debug/debugfs_demo
+mountpoint -q /sys/kernel/debug || sudo mount -t debugfs none /sys/kernel/debug
+sudo insmod debug/debugfs_demo.ko
+controls=/sys/kernel/debug/debugfs_demo
+sudo cat "$controls/enabled"
+sudo cat "$controls/message"              # EACCES, logged as action=disabled
+printf '1\n' | sudo tee "$controls/enabled" >/dev/null
+printf 'hello debugfs\n' | sudo tee "$controls/message" >/dev/null
+sudo cat "$controls/message"
+printf '0\n' | sudo tee "$controls/enabled" >/dev/null
+sudo cat "$controls/message"              # EACCES, logged as action=disabled
+
+sudo rmmod debugfs_demo
+```
+
+`sudo tee` opens the file with root permissions. Unloading `debugfs_demo` removes the files and discards their values.
+
+Run `sudo dmesg -w` in a second terminal to watch the file operations. Each write logs one result. Reads log their result except when a nonzero request returns zero bytes at EOF. This skips the extra EOF check that `cat` makes after reading a value.
+
+`ret` reports the transferred byte count or a negative kernel error code. The requested byte count appears last as `count`. Successful writes log the input as `data` with control characters escaped. A blocked message read or write returns `EACCES` and logs `action=disabled`. A missing path fails lookup with `ENOENT` before any file callback runs.
 
 ## Verification
 

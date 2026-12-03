@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: 0BSD
+include $(KBUILD_EXTMOD)/scripts/profile.mk
+
+ifdef CONFIG_DEBUG_FS
+obj-m += debugfs_demo.o
+else
+$(info => debug: skipped, the kernel lacks CONFIG_DEBUG_FS)
+endif
