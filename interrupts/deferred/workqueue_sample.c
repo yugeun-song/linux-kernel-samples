@@ -27,7 +27,7 @@ static struct irq_domain *gs_sim_domain;
 static struct workqueue_struct *gs_proc_wq;
 static unsigned int gs_virq;
 
-static void run_workqueue_sample_bottom_half(struct work_struct *work)
+static void run_workqueue_sample_bottom_half(struct work_struct *mut_work)
 {
 	pr_info("bottom half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
@@ -46,7 +46,7 @@ static void run_workqueue_sample_bottom_half(struct work_struct *work)
 	pr_info("slept 10ms; sleeping is allowed here, unlike hardirq/softirq\n");
 }
 
-static irqreturn_t handle_workqueue_sample_top_half(int irq, void *dev_id_nullable)
+static irqreturn_t handle_workqueue_sample_top_half(int irq, void *mut_dev_id_nullable)
 {
 	static DECLARE_WORK(s_bottom_half, run_workqueue_sample_bottom_half);
 

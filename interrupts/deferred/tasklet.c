@@ -19,7 +19,7 @@ static struct irq_domain *gs_sim_domain;
 static unsigned int gs_virq;
 static struct tasklet_struct gs_bottom_half;
 
-static void run_tasklet_bottom_half(struct tasklet_struct *tasklet)
+static void run_tasklet_bottom_half(struct tasklet_struct *mut_tasklet)
 {
 	pr_info("bottom half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
@@ -35,7 +35,7 @@ static void run_tasklet_bottom_half(struct tasklet_struct *tasklet)
 	pr_info("GFP_ATOMIC kmalloc ok; sleeping (GFP_KERNEL/msleep) is still forbidden in softirq\n");
 }
 
-static irqreturn_t handle_tasklet_top_half(int irq, void *dev_id_nullable)
+static irqreturn_t handle_tasklet_top_half(int irq, void *mut_dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",

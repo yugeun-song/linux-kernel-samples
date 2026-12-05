@@ -24,7 +24,7 @@ static DEFINE_MUTEX(gs_values_mutex);
 static char gs_stored_message[DEBUGFS_DEMO_MESSAGE_CAPACITY_WITH_NUL_AND_LF];
 static bool gs_is_message_access_enabled;
 
-static int demo_show_value(struct seq_file *mut_seq, void *data)
+static int demo_show_value(struct seq_file *mut_seq, void *mut_data)
 {
 	int ret = 0;
 
@@ -40,9 +40,9 @@ static int demo_show_value(struct seq_file *mut_seq, void *data)
 	return ret;
 }
 
-static int demo_open_value(struct inode *inode, struct file *mut_file)
+static int demo_open_value(struct inode *mut_inode, struct file *mut_file)
 {
-	return single_open(mut_file, demo_show_value, inode->i_private);
+	return single_open(mut_file, demo_show_value, mut_inode->i_private);
 }
 
 static ssize_t demo_read_value(struct file *mut_file, char __user *mut_buf, size_t count,
@@ -69,10 +69,11 @@ static ssize_t demo_read_value(struct file *mut_file, char __user *mut_buf, size
 	return ret;
 }
 
-static ssize_t demo_write_value(struct file *file, const char __user *buf, size_t count,
-				loff_t *pos)
+static ssize_t demo_write_value(struct file *mut_file, const char __user *buf, size_t count,
+				loff_t *mut_pos)
 {
-	bool is_file_named_enabled = file_inode(file)->i_private == &gs_is_message_access_enabled;
+	bool is_file_named_enabled = file_inode(mut_file)->i_private ==
+				     &gs_is_message_access_enabled;
 	const char *name = (is_file_named_enabled) ?
 			   DEBUGFS_DEMO_ENABLED_NAME :
 			   DEBUGFS_DEMO_MESSAGE_NAME;

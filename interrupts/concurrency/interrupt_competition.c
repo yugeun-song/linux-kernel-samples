@@ -49,7 +49,7 @@ static size_t gs_pending_seq;
 static DEFINE_PER_CPU(size_t, gs_raise_count);
 static DEFINE_PER_CPU(struct task_struct *, gs_thread);
 
-static void run_interrupt_competition_bottom_half(struct tasklet_struct *tasklet)
+static void run_interrupt_competition_bottom_half(struct tasklet_struct *mut_tasklet)
 {
 	unsigned long flags;
 
@@ -62,7 +62,7 @@ static void run_interrupt_competition_bottom_half(struct tasklet_struct *tasklet
 		smp_processor_id(), seq, val, (in_softirq() != 0) ? "Y" : "N");
 }
 
-static irqreturn_t handle_interrupt_competition_top_half(int irq, void *dev_id_nullable)
+static irqreturn_t handle_interrupt_competition_top_half(int irq, void *mut_dev_id_nullable)
 {
 	unsigned long flags;
 

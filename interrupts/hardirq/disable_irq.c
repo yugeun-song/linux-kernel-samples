@@ -22,7 +22,7 @@ static struct irq_domain *gs_sim_domain;
 static unsigned int gs_virq;
 static atomic_t gs_handler_run_count = ATOMIC_INIT(0);
 
-static irqreturn_t handle_disable_irq_top_half(int irq, void *dev_id_nullable)
+static irqreturn_t handle_disable_irq_top_half(int irq, void *mut_dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
