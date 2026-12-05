@@ -58,7 +58,8 @@ static void run_interrupt_competition_bottom_half(struct tasklet_struct *tasklet
 	++gs_shared_count;
 	size_t val = gs_shared_count;
 	spin_unlock_irqrestore(&gs_counter_lock, flags);
-	pr_info("softirq  CPU#%u picking up hardirq #%-3zu -> gs_shared_count=%-4zu  in_softirq=%s\n",
+	pr_info("softirq  CPU#%u picking up hardirq #%-3zu -> gs_shared_count=%-4zu  "
+		"in_softirq=%s\n",
 		smp_processor_id(), seq, val, (in_softirq() != 0) ? "Y" : "N");
 }
 

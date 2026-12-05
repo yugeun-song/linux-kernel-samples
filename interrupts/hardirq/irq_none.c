@@ -22,7 +22,8 @@ static irqreturn_t handle_irq_none_top_half(int irq, void *dev_id_nullable)
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
-	pr_info("not my device -> returning IRQ_NONE; on a shared line the core then tries the next handler, and counts the irq spurious if none claim it\n");
+	pr_info("not my device -> returning IRQ_NONE; on a shared line the core then "
+		"tries the next handler, and counts the irq spurious if none claim it\n");
 	return IRQ_NONE;
 }
 
