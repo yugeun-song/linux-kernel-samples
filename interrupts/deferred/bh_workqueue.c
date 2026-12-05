@@ -39,8 +39,7 @@ static void run_bh_workqueue_bottom_half(struct work_struct *work)
 	}
 	kfree(buf);
 	buf = NULL;
-	pr_info("GFP_ATOMIC kmalloc ok; a BH work runs in softirq, so sleeping is "
-		"still forbidden\n");
+	pr_info("GFP_ATOMIC kmalloc ok; a BH work runs in softirq, so sleeping is still forbidden\n");
 }
 
 static irqreturn_t handle_bh_workqueue_top_half(int irq, void *dev_id_nullable)

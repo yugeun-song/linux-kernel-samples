@@ -109,8 +109,7 @@
  *  WARNING: arch/x86/kernel/process_64.c:616 at __switch_to+0x43b/0x4e0, CPU#0: sh/82
  *  ...
  *  sleep_in_softirq_danger: returned from the illegal sleep; the system may now be unstable
- *  softirq: huh, entered softirq 6 TASKLET 00000000455cbd0d with preempt_count 00000100,
- *  exited with 00000000?
+ *  softirq: huh, entered softirq 6 TASKLET 00000000455cbd0d with preempt_count 00000100, exited with 00000000?
  *
  * => same as the hardirq case but reached via irq_exit_rcu -> handle_softirqs
  *    -> tasklet_action -> run_softirq_danger_bottom_half (softirq, preempt_count
@@ -153,8 +152,7 @@ static void run_softirq_danger_bottom_half(struct tasklet_struct *tasklet)
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
 	if (!READ_ONCE(gs_is_danger_enabled)) {
-		pr_warn("danger_enabled=0: skipping the illegal in-softirq sleep (safe mock, "
-			"no-op)\n");
+		pr_warn("danger_enabled=0: skipping the illegal in-softirq sleep (safe mock, no-op)\n");
 		return;
 	}
 
@@ -238,8 +236,7 @@ static int __init init_sleep_in_softirq_danger_module(void)
 	debugfs_create_bool("danger_enabled", 0600, gs_debug_dir, &gs_is_danger_enabled);
 	debugfs_create_file("trigger", 0200, gs_debug_dir, NULL, &s_trigger_fops);
 
-	pr_info("loaded; set .../%s/danger_enabled to 1 then write .../trigger for the "
-		"illegal path; trigger alone is a safe mock\n",
+	pr_info("loaded; set .../%s/danger_enabled to 1 then write .../trigger for the illegal path; trigger alone is a safe mock\n",
 		KBUILD_MODNAME);
 	return 0;
 

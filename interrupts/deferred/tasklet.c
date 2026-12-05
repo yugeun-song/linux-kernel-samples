@@ -32,8 +32,7 @@ static void run_tasklet_bottom_half(struct tasklet_struct *tasklet)
 	}
 	kfree(buf);
 	buf = NULL;
-	pr_info("GFP_ATOMIC kmalloc ok; sleeping (GFP_KERNEL/msleep) is still "
-		"forbidden in softirq\n");
+	pr_info("GFP_ATOMIC kmalloc ok; sleeping (GFP_KERNEL/msleep) is still forbidden in softirq\n");
 }
 
 static irqreturn_t handle_tasklet_top_half(int irq, void *dev_id_nullable)

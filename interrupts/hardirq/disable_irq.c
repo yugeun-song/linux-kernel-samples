@@ -27,8 +27,7 @@ static irqreturn_t handle_disable_irq_top_half(int irq, void *dev_id_nullable)
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
-	pr_info("delivered by software resend from enable_irq (irq_sim has no hardware "
-		"retrigger), so this runs in softirq, not hardirq\n");
+	pr_info("delivered by software resend from enable_irq (irq_sim has no hardware retrigger), so this runs in softirq, not hardirq\n");
 
 	int run_count = atomic_inc_return(&gs_handler_run_count);
 

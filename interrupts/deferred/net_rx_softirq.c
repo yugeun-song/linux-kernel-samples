@@ -46,8 +46,7 @@ static unsigned int run_net_rx_softirq_hook(void *priv_nullable,
 		return NF_ACCEPT;
 	}
 	atomic_long_inc(&gs_captured_count);
-	pr_info("CPU#%u captured #%zu: %pI4:%u -> %pI4:%u  in_hardirq=%s in_softirq=%s "
-		"in_serving_softirq=%s in_task=%s\n",
+	pr_info("CPU#%u captured #%zu: %pI4:%u -> %pI4:%u  in_hardirq=%s in_softirq=%s in_serving_softirq=%s in_task=%s\n",
 		smp_processor_id(), n, &iph->saddr, ntohs(tcph->source), &iph->daddr,
 		ntohs(tcph->dest), (in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_serving_softirq() != 0) ? "Y" : "N", (in_task() != 0) ? "Y" : "N");
@@ -69,8 +68,7 @@ static int __init init_net_rx_softirq_module(void)
 
 	int ret = nf_register_net_hook(&init_net, &gs_tcp_hook);
 	if (ret == 0) {
-		pr_info("loaded; LOCAL_IN hook logs every %u-th TCP packet, always NF_ACCEPT "
-			"(observe-only)\n",
+		pr_info("loaded; LOCAL_IN hook logs every %u-th TCP packet, always NF_ACCEPT (observe-only)\n",
 			SAMPLE_EVERY);
 	}
 	return ret;

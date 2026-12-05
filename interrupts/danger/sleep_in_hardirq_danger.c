@@ -107,8 +107,7 @@
  *  ...
  *  sleep_in_hardirq_danger: returned from the illegal sleep; the system may now be unstable
  *  ...
- *  irq 59 handler handle_hardirq_danger_top_half+0x0/0xa0 [sleep_in_hardirq_danger] enabled
- *  interrupts
+ *  irq 59 handler handle_hardirq_danger_top_half+0x0/0xa0 [sleep_in_hardirq_danger] enabled interrupts
  *  WARNING: kernel/irq/handle.c:214 at __handle_irq_event_percpu+0x1cc/0x210, CPU#0: sh/83
  *  ...
  *  BUG: scheduling while atomic: sh/83/0xff000001
@@ -154,8 +153,7 @@ static irqreturn_t handle_hardirq_danger_top_half(int irq, void *dev_id_nullable
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
 	if (!READ_ONCE(gs_is_danger_enabled)) {
-		pr_warn("danger_enabled=0: skipping the illegal in-hardirq sleep (safe mock, "
-			"no-op)\n");
+		pr_warn("danger_enabled=0: skipping the illegal in-hardirq sleep (safe mock, no-op)\n");
 		return IRQ_HANDLED;
 	}
 
@@ -230,8 +228,7 @@ static int __init init_sleep_in_hardirq_danger_module(void)
 	debugfs_create_bool("danger_enabled", 0600, gs_debug_dir, &gs_is_danger_enabled);
 	debugfs_create_file("trigger", 0200, gs_debug_dir, NULL, &s_trigger_fops);
 
-	pr_info("loaded; set .../%s/danger_enabled to 1 then write .../trigger for the "
-		"illegal path; trigger alone is a safe mock\n",
+	pr_info("loaded; set .../%s/danger_enabled to 1 then write .../trigger for the illegal path; trigger alone is a safe mock\n",
 		KBUILD_MODNAME);
 	return 0;
 

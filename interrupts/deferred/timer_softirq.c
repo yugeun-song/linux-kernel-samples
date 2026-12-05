@@ -31,8 +31,7 @@ static int __init init_timer_softirq_module(void)
 
 	timer_setup(&gs_tick_timer, run_timer_softirq_bottom_half, 0);
 	mod_timer(&gs_tick_timer, jiffies + msecs_to_jiffies(INTERVAL_MS));
-	pr_info("loaded; interval=%ums; the top half is the kernel timer-tick "
-		"interrupt, the bottom half runs in TIMER_SOFTIRQ\n",
+	pr_info("loaded; interval=%ums; the top half is the kernel timer-tick interrupt, the bottom half runs in TIMER_SOFTIRQ\n",
 		INTERVAL_MS);
 	return 0;
 }
