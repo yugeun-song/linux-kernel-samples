@@ -19,63 +19,68 @@
 #define DEBUGFS_DEMO_MESSAGE_NAME "message"
 #define DEBUGFS_DEMO_ENABLED_NAME "enabled"
 
-static struct dentry *gs_debug_dir;
-static DEFINE_MUTEX(gs_values_lock);
-static char gs_message[DEBUGFS_DEMO_MESSAGE_CAPACITY_WITH_NUL_AND_LF];
-static bool gs_enabled;
+static struct dentry *gs_debugfs_dir;
+static DEFINE_MUTEX(gs_values_mutex);
+static char gs_stored_message[DEBUGFS_DEMO_MESSAGE_CAPACITY_WITH_NUL_AND_LF];
+static bool gs_is_message_access_enabled;
 
-static int demo_value_show(struct seq_file *seq, void *data)
+static int demo_show_value(struct seq_file *mut_seq, void *data)
 {
 	int ret = 0;
 
-	mutex_lock(&gs_values_lock);
-	if (seq->private == &gs_enabled) {
-		seq_printf(seq, "%d\n", gs_enabled);
-	} else if (gs_enabled) {
-		seq_printf(seq, "%s\n", gs_message);
+	mutex_lock(&gs_values_mutex);
+	if (mut_seq->private == &gs_is_message_access_enabled) {
+		seq_printf(mut_seq, "%d\n", gs_is_message_access_enabled);
+	} else if (gs_is_message_access_enabled) {
+		seq_printf(mut_seq, "%s\n", gs_stored_message);
 	} else {
 		ret = -EACCES;
 	}
-	mutex_unlock(&gs_values_lock);
+	mutex_unlock(&gs_values_mutex);
 	return ret;
 }
 
-static int demo_value_open(struct inode *inode, struct file *file)
+static int demo_open_value(struct inode *inode, struct file *mut_file)
 {
-	return single_open(file, demo_value_show, inode->i_private);
+	return single_open(mut_file, demo_show_value, inode->i_private);
 }
 
-static ssize_t demo_value_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
+static ssize_t demo_read_value(struct file *mut_file, char __user *mut_buf, size_t count,
+			       loff_t *mut_pos)
 {
-	bool is_enabled_file = file_inode(file)->i_private == &gs_enabled;
-	const char *name = is_enabled_file ? DEBUGFS_DEMO_ENABLED_NAME : DEBUGFS_DEMO_MESSAGE_NAME;
+	bool is_file_named_enabled = file_inode(mut_file)->i_private ==
+				     &gs_is_message_access_enabled;
+	const char *name = (is_file_named_enabled) ?
+			   DEBUGFS_DEMO_ENABLED_NAME :
+			   DEBUGFS_DEMO_MESSAGE_NAME;
 	ssize_t ret;
 
-	if (!is_enabled_file && !READ_ONCE(gs_enabled)) {
+	if (!is_file_named_enabled && !READ_ONCE(gs_is_message_access_enabled)) {
 		ret = -EACCES;
 	} else {
-		ret = seq_read(file, buf, count, pos);
+		ret = seq_read(mut_file, mut_buf, count, mut_pos);
 	}
 
 	if (ret != 0 || count == 0) {
-		const char *action = ret == -EACCES ? " action=disabled" : "";
+		const char *action = (ret == -EACCES) ? " action=disabled" : "";
 
 		pr_info("read  %-7s ret=%3zd%s count=%zu\n", name, ret, action, count);
 	}
 	return ret;
 }
 
-static ssize_t demo_value_write(struct file *file, const char __user *buf, size_t count,
+static ssize_t demo_write_value(struct file *file, const char __user *buf, size_t count,
 				loff_t *pos)
 {
-	bool is_enabled_file = file_inode(file)->i_private == &gs_enabled;
-	const char *name = is_enabled_file ? DEBUGFS_DEMO_ENABLED_NAME : DEBUGFS_DEMO_MESSAGE_NAME;
+	bool is_file_named_enabled = file_inode(file)->i_private == &gs_is_message_access_enabled;
+	const char *name = (is_file_named_enabled) ?
+			   DEBUGFS_DEMO_ENABLED_NAME :
+			   DEBUGFS_DEMO_MESSAGE_NAME;
 	char input[DEBUGFS_DEMO_MESSAGE_CAPACITY_WITH_NUL_AND_LF];
 	const char *action = "";
-	size_t len = count;
 	ssize_t ret = 0;
 
-	if (!is_enabled_file && !READ_ONCE(gs_enabled)) {
+	if (!is_file_named_enabled && !READ_ONCE(gs_is_message_access_enabled)) {
 		ret = -EACCES;
 		action = " action=disabled";
 		goto out;
@@ -92,6 +97,9 @@ static ssize_t demo_value_write(struct file *file, const char __user *buf, size_
 		goto out;
 	}
 	input[count] = '\0';
+
+	size_t len = count;
+
 	if (input[len - 1] == '\n') {
 		--len;
 	}
@@ -99,7 +107,7 @@ static ssize_t demo_value_write(struct file *file, const char __user *buf, size_
 		ret = -EINVAL;
 		goto out;
 	}
-	if (is_enabled_file && (len != 1 || (input[0] != '0' && input[0] != '1'))) {
+	if (is_file_named_enabled && (len != 1 || (input[0] != '0' && input[0] != '1'))) {
 		ret = -EINVAL;
 		goto out;
 	}
@@ -108,17 +116,17 @@ static ssize_t demo_value_write(struct file *file, const char __user *buf, size_
 		goto out;
 	}
 
-	mutex_lock(&gs_values_lock);
-	if (is_enabled_file) {
-		WRITE_ONCE(gs_enabled, input[0] == '1');
-	} else if (gs_enabled) {
-		memcpy(gs_message, input, len);
-		gs_message[len] = '\0';
+	mutex_lock(&gs_values_mutex);
+	if (is_file_named_enabled) {
+		WRITE_ONCE(gs_is_message_access_enabled, input[0] == '1');
+	} else if (gs_is_message_access_enabled) {
+		memcpy(gs_stored_message, input, len);
+		gs_stored_message[len] = '\0';
 	} else {
 		ret = -EACCES;
 		action = " action=disabled";
 	}
-	mutex_unlock(&gs_values_lock);
+	mutex_unlock(&gs_values_mutex);
 	if (ret != 0) {
 		goto out;
 	}
@@ -135,53 +143,59 @@ out:
 	return ret;
 }
 
-static const struct file_operations value_fops = {
+static const struct file_operations gs_debugfs_ops = {
 	.owner = THIS_MODULE,
-	.open = demo_value_open,
-	.read = demo_value_read,
-	.write = demo_value_write,
+	.open = demo_open_value,
+	.read = demo_read_value,
+	.write = demo_write_value,
 	.llseek = seq_lseek,
 	.release = single_release,
 };
 
 static int __init init_debugfs_demo_module(void)
 {
-	const char *name = DEBUGFS_DEMO_ENABLED_NAME;
-	struct dentry *file;
 	int ret;
 
-	gs_debug_dir = debugfs_create_dir(KBUILD_MODNAME, NULL);
-	if (IS_ERR(gs_debug_dir)) {
-		ret = (int)PTR_ERR(gs_debug_dir);
+	struct dentry *dir = debugfs_create_dir(KBUILD_MODNAME, NULL);
+	if (IS_ERR(dir)) {
+		ret = (int)PTR_ERR(dir);
 		pr_err("debugfs_create_dir failed: %d\n", ret);
 		return ret;
 	}
 
-	file = debugfs_create_file(name, 0600, gs_debug_dir, &gs_enabled, &value_fops);
-	if (IS_ERR(file)) {
-		goto err_remove_debugfs;
+	const struct dentry *enabled_file = debugfs_create_file(DEBUGFS_DEMO_ENABLED_NAME, 0600,
+								dir, &gs_is_message_access_enabled,
+								&gs_debugfs_ops);
+	if (IS_ERR(enabled_file)) {
+		ret = (int)PTR_ERR(enabled_file);
+		pr_err("debugfs_create_file failed for %s: %d\n", DEBUGFS_DEMO_ENABLED_NAME, ret);
+		goto err_remove_dir;
 	}
 
-	name = DEBUGFS_DEMO_MESSAGE_NAME;
-	file = debugfs_create_file(name, 0600, gs_debug_dir, gs_message, &value_fops);
-	if (IS_ERR(file)) {
-		goto err_remove_debugfs;
+	const struct dentry *message_file = debugfs_create_file(DEBUGFS_DEMO_MESSAGE_NAME, 0600,
+								dir, gs_stored_message,
+								&gs_debugfs_ops);
+	if (IS_ERR(message_file)) {
+		ret = (int)PTR_ERR(message_file);
+		pr_err("debugfs_create_file failed for %s: %d\n", DEBUGFS_DEMO_MESSAGE_NAME, ret);
+		goto err_remove_dir;
 	}
 
+	gs_debugfs_dir = dir;
 	pr_info("loaded; use enabled to control message access under %s in debugfs\n",
 		KBUILD_MODNAME);
 	return 0;
 
-err_remove_debugfs:
-	ret = (int)PTR_ERR(file);
-	pr_err("debugfs_create_file failed for %s: %d\n", name, ret);
-	debugfs_remove(gs_debug_dir);
+err_remove_dir:
+	debugfs_remove(dir);
+	dir = NULL;
 	return ret;
 }
 
 static void __exit exit_debugfs_demo_module(void)
 {
-	debugfs_remove(gs_debug_dir);
+	debugfs_remove(gs_debugfs_dir);
+	gs_debugfs_dir = NULL;
 	pr_info("unloaded\n");
 }
 

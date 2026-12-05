@@ -18,13 +18,13 @@
 static struct irq_domain *gs_sim_domain;
 static unsigned int gs_virq;
 
-static irqreturn_t handle_hardirq_top_half(int irq, void *mut_dev_id_nullable)
+static irqreturn_t handle_hardirq_top_half(int irq, void *dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
 
-	void *buf = kmalloc(64, GFP_ATOMIC);
+	const void *buf = kmalloc(64, GFP_ATOMIC);
 	if (buf == NULL) {
 		pr_err("GFP_ATOMIC kmalloc failed\n");
 		return IRQ_NONE;

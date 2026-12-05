@@ -100,7 +100,7 @@ static void print_all_user_infos(void)
 {
 	pr_info("%zu user infos in the list\n", list_count_nodes(&gs_user_info_list));
 
-	if (list_empty(&gs_user_info_list)) {
+	if (list_empty(&gs_user_info_list) != 0) {
 		return;
 	}
 

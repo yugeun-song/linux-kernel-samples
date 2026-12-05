@@ -20,15 +20,15 @@
 static atomic_long_t gs_seen_count = ATOMIC_LONG_INIT(0);
 static atomic_long_t gs_captured_count = ATOMIC_LONG_INIT(0);
 
-static unsigned int run_net_rx_softirq_hook(void *mut_priv_nullable,
-					    struct sk_buff *mut_skb_nullable,
+static unsigned int run_net_rx_softirq_hook(void *priv_nullable,
+					    struct sk_buff *skb_nullable,
 					    const struct nf_hook_state *state)
 {
-	if (mut_skb_nullable == NULL) {
+	if (skb_nullable == NULL) {
 		return NF_ACCEPT;
 	}
 
-	const struct iphdr *iph = ip_hdr(mut_skb_nullable);
+	const struct iphdr *iph = ip_hdr(skb_nullable);
 	if (iph == NULL || iph->protocol != IPPROTO_TCP) {
 		return NF_ACCEPT;
 	}
@@ -39,8 +39,8 @@ static unsigned int run_net_rx_softirq_hook(void *mut_priv_nullable,
 	}
 
 	struct tcphdr tcph_buffer;
-	const struct tcphdr *tcph = skb_header_pointer(mut_skb_nullable,
-						       skb_transport_offset(mut_skb_nullable),
+	const struct tcphdr *tcph = skb_header_pointer(skb_nullable,
+						       skb_transport_offset(skb_nullable),
 						       sizeof(tcph_buffer), &tcph_buffer);
 	if (tcph == NULL) {
 		return NF_ACCEPT;

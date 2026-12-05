@@ -22,13 +22,16 @@ static struct irq_domain *gs_sim_domain;
 static unsigned int gs_virq;
 static atomic_t gs_handler_run_count = ATOMIC_INIT(0);
 
-static irqreturn_t handle_disable_irq_top_half(int irq, void *mut_dev_id_nullable)
+static irqreturn_t handle_disable_irq_top_half(int irq, void *dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
 	pr_info("delivered by software resend from enable_irq (irq_sim has no hardware retrigger), so this runs in softirq, not hardirq\n");
-	pr_info("handler ran -> IRQ_HANDLED (run #%d)\n", atomic_inc_return(&gs_handler_run_count));
+
+	int run_count = atomic_inc_return(&gs_handler_run_count);
+
+	pr_info("handler ran -> IRQ_HANDLED (run #%d)\n", run_count);
 	return IRQ_HANDLED;
 }
 

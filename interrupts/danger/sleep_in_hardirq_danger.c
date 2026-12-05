@@ -147,7 +147,7 @@ static struct dentry *gs_debug_dir;
 static unsigned int gs_virq;
 static bool gs_is_danger_enabled;
 
-static irqreturn_t handle_hardirq_danger_top_half(int irq, void *mut_dev_id_nullable)
+static irqreturn_t handle_hardirq_danger_top_half(int irq, void *dev_id_nullable)
 {
 	pr_info("top half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
@@ -169,8 +169,8 @@ static irqreturn_t handle_hardirq_danger_top_half(int irq, void *mut_dev_id_null
 	return IRQ_HANDLED;
 }
 
-static ssize_t write_trigger(struct file *mut_file, const char __user *ubuf_nullable,
-			     size_t len, loff_t *mut_ppos)
+static ssize_t write_trigger(struct file *file, const char __user *ubuf_nullable,
+			     size_t len, loff_t *ppos)
 {
 	int ret = irq_set_irqchip_state(gs_virq, IRQCHIP_STATE_PENDING, true);
 	if (ret != 0) {

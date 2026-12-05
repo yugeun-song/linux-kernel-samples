@@ -26,13 +26,13 @@ static struct irq_domain *gs_sim_domain;
 static struct workqueue_struct *gs_bh_wq;
 static unsigned int gs_virq;
 
-static void run_bh_workqueue_bottom_half(struct work_struct *mut_work)
+static void run_bh_workqueue_bottom_half(struct work_struct *work)
 {
 	pr_info("bottom half: in_hardirq=%s in_softirq=%s in_task=%s\n",
 		(in_hardirq() != 0) ? "Y" : "N", (in_softirq() != 0) ? "Y" : "N",
 		(in_task() != 0) ? "Y" : "N");
 
-	void *buf = kmalloc(64, GFP_ATOMIC);
+	const void *buf = kmalloc(64, GFP_ATOMIC);
 	if (buf == NULL) {
 		pr_err("GFP_ATOMIC kmalloc failed\n");
 		return;
@@ -42,7 +42,7 @@ static void run_bh_workqueue_bottom_half(struct work_struct *mut_work)
 	pr_info("GFP_ATOMIC kmalloc ok; a BH work runs in softirq, so sleeping is still forbidden\n");
 }
 
-static irqreturn_t handle_bh_workqueue_top_half(int irq, void *mut_dev_id_nullable)
+static irqreturn_t handle_bh_workqueue_top_half(int irq, void *dev_id_nullable)
 {
 	static DECLARE_WORK(s_bottom_half, run_bh_workqueue_bottom_half);
 
