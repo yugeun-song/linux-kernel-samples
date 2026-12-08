@@ -74,7 +74,7 @@ KTREE := $(abspath $(or $(wildcard $(KDIR)),$(KDIR)))
 
 NO_KTREE_GOALS := \
 	clean clean-index distclean format format-check check-column-limit list help \
-	sanitize debug release
+	sanitize debug release completion-list
 ifneq ($(filter-out $(NO_KTREE_GOALS),$(or $(MAKECMDGOALS),all)),)
 KDIR_INFO := $(shell \
 	python3 scripts/check-kernel-tree.py check --min-version $(MIN_KERNEL_VERSION) \
@@ -196,7 +196,7 @@ REFRESH = $(if $(and $(wildcard compile_commands.json),\
 
 .PHONY: all debug release sanitize index clean-index clean distclean format format-check \
 	check-column-limit help list tags cscope cscope.files \
-	compdb target $(SAMPLES)
+	compdb target $(SAMPLES) completion-list
 
 all: | target $(VMLINUX_SYMVERS)
 	$(KBUILD) modules
@@ -311,10 +311,17 @@ help:
 	    '  SIGN=0|1                      sign modules with MOK.priv (default: 1 on running)' \
 	    '' \
 	    'Modules go in bin/<arch>-linux-<cc>/<profile>/<kernel-release>/.' \
+	    'Tab completion: source scripts/shell-completion.sh in Bash or Zsh.' \
 	    'Goals run in the order given. Variables also come from the environment.'
 
 list:
 	@for s in $(SAMPLES); do echo "$$s"; done
+
+completion-list:
+	@printf '%s\n' all debug release sanitize index compdb tags cscope clean-index clean \
+	    distclean format format-check check-column-limit help list target $(SAMPLES) \
+	    PROFILE=debug PROFILE=release KVER= KDIR= ARCH= CROSS_COMPILE= LLVM=0 LLVM=1 \
+	    VMLINUX=0 VMLINUX=1 SIGN=0 SIGN=1
 
 FIND_FORMAT_SRCS = $(patsubst ./%,%,$(shell \
 	find . -path './.*' -prune -o \( -name '*.[ch]' ! -name '*.mod.c' \) -print 2> /dev/null \
