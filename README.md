@@ -34,6 +34,11 @@ the sources.
 
 ## Build and run
 
+By default, the module uses the running kernel's exact release and build tree.
+Install matching headers if the build reports that this tree is missing. Name a
+different kernel with `KVER=` or `KDIR=`. The build checks the requested release,
+architecture and toolchain before invoking Kbuild and reports incompatibilities.
+
 Run `source scripts/shell-completion.sh` in Bash or Zsh from the repository,
 then use Tab after `make` for goals, build targets and options such as
 `PROFILE=`. Use `make help` for command descriptions.

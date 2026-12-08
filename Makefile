@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 HOST_KVER := $(shell uname -r)
+KVER_AUTO := $(if $(filter undefined,$(origin KVER)),yes)
+KDIR_AUTO := $(if $(filter undefined,$(origin KDIR)),yes)
 KVER ?= $(HOST_KVER)
 KDIR ?= /lib/modules/$(KVER)/build
 ARCH ?=
@@ -56,30 +58,29 @@ else
 comma := ,
 kinfo = $(patsubst $(1)=%,%,$(filter $(1)=%,$(KDIR_INFO)))
 
-ifeq ($(KDIR),/lib/modules/$(KVER)/build)
-ifneq ($(filter command line environment,$(origin KVER)),)
-TARGET_ORIGIN := KVER from the $(origin KVER)
-else ifeq ($(wildcard $(KDIR)/Makefile),)
-NEWEST_KDIR := $(lastword $(shell ls -d /lib/modules/*/build 2> /dev/null | sort -V))
-NEWEST_KVER := $(notdir $(patsubst %/build,%,$(NEWEST_KDIR)))
-KVER := $(or $(NEWEST_KVER),$(HOST_KVER))
-TARGET_ORIGIN := newest installed; running $(HOST_KVER) has no build tree
-else
-TARGET_ORIGIN := running kernel
+KERNEL_RELEASE := $(KVER)
+ifeq ($(KVER_AUTO),yes)
+ifeq ($(KDIR_AUTO),)
+KERNEL_RELEASE :=
 endif
-else
-TARGET_ORIGIN := KDIR
 endif
+KERNEL_NATIVE := $(and $(KDIR_AUTO),$(KVER_AUTO))
+TARGET_ORIGIN := $(if $(KERNEL_NATIVE),running kernel $(HOST_KVER),requested kernel tree)
 KTREE := $(abspath $(or $(wildcard $(KDIR)),$(KDIR)))
 
 NO_KTREE_GOALS := \
 	clean clean-index distclean format format-check check-column-limit list help \
 	sanitize debug release completion-list
 ifneq ($(filter-out $(NO_KTREE_GOALS),$(or $(MAKECMDGOALS),all)),)
+ifeq ($(wildcard $(KDIR)/Makefile),)
+$(error $(TARGET_ORIGIN) has no kernel build tree at $(KDIR). Install the matching kernel headers or name KDIR=)
+endif
 KDIR_INFO := $(shell \
 	python3 scripts/check-kernel-tree.py check --min-version $(MIN_KERNEL_VERSION) \
 	    --arch '$(ARCH)' --cross '$(CROSS_COMPILE)' --llvm '$(LLVM)' \
-	    --cc '$(if $(filter-out default,$(origin CC)),$(CC))' '$(KTREE)')
+	    --cc '$(if $(filter-out default undefined,$(origin CC)),$(CC))' \
+	    --ld '$(if $(filter-out default undefined,$(origin LD)),$(LD))' \
+	    --release '$(KERNEL_RELEASE)' $(if $(KERNEL_NATIVE),--native) '$(KTREE)')
 ifneq ($(.SHELLSTATUS),0)
 $(error $(KDIR_INFO))
 endif
@@ -89,8 +90,8 @@ ARCH := $(or $(ARCH),$(call kinfo,arch))
 ifeq ($(CROSS_COMPILE)$(LLVM)$(filter-out default,$(origin CC)),)
 CROSS_COMPILE := $(call kinfo,cross)
 LLVM := $(call kinfo,llvm)
-KCC := $(call kinfo,cc)
 endif
+KCC := $(or $(if $(filter-out default undefined,$(origin CC)),$(CC)),$(call kinfo,cc))
 
 KBUILD_DIR := $(KTREE)
 ifneq ($(KDIR_INFO),)
@@ -150,12 +151,13 @@ TOOLCHAIN := \
 MODULE_TOOLCHAIN := \
 	$(if $(ARCH),ARCH='$(ARCH)') \
 	$(if $(CROSS_COMPILE),CROSS_COMPILE='$(CROSS_COMPILE)') \
-	$(if $(LLVM),LLVM='$(LLVM)') $(if $(KCC),CC='$(KCC)')
+	$(if $(LLVM),LLVM='$(filter-out 0,$(LLVM))') $(if $(KCC),CC='$(KCC)') \
+	$(if $(filter-out default undefined,$(origin LD)),LD='$(LD)')
 
 KBUILD = $(MAKE) -C '$(KBUILD_DIR)' M='$(CURDIR)' $(MODULE_TOOLCHAIN) PROFILE='$(PROFILE)' \
 	$(if $(filter debug,$(PROFILE)),W=1) $(EXTRA_SYMBOLS)
 LLVM_OBJCOPY = $(filter %/,$(LLVM))llvm-objcopy$(filter -%,$(LLVM))
-OBJCOPY = $(if $(LLVM),$(LLVM_OBJCOPY),$(CROSS_COMPILE)objcopy)
+OBJCOPY = $(if $(filter-out 0,$(LLVM)),$(LLVM_OBJCOPY),$(CROSS_COMPILE)objcopy)
 MODULE_TARGET = $(call kinfo,artifactarch)-linux-$(call kinfo,compiler)
 MODULE_OUTPUT = $(BIN_DIR)/$(MODULE_TARGET)/$(PROFILE)
 
@@ -303,8 +305,7 @@ help:
 	    '' \
 	    'variables:' \
 	    '  PROFILE=debug|release         mode for all and index (default debug)' \
-	    '  KVER=<release>                kernel release under /lib/modules (default: running,' \
-	    '                                else newest with a build tree)' \
+	    '  KVER=<release>                kernel release under /lib/modules (default: running)' \
 	    '  KDIR=<dir>                    kernel build tree instead of /lib/modules/KVER/build' \
 	    '  ARCH=, CROSS_COMPILE=, LLVM=  target and toolchain, as in Kbuild (default: KDIR)' \
 	    '  VMLINUX=0|1                   build vmlinux in .kbuild/ for a configured tree' \
