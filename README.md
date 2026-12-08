@@ -14,7 +14,11 @@ Runnable Linux kernel modules that each isolate one kernel mechanism (data struc
 
 ## Layout
 
-Each sample lives at `<theme>/[<group>/]<name>.c` and builds `<name>.ko` beside it via explicit `obj-m` entries in its directory `Kbuild`.
+Each sample lives at `<theme>/[<group>/]<name>.c` and uses an explicit
+`obj-m` entry in its directory's `Kbuild`. The build copies finished modules
+and separate debug files to `bin/<arch>-linux-<cc>/<profile>/<kernel-release>/`
+with their original topic directories. Kbuild keeps its working files beside
+the sources.
 
 | Path | Contents |
 |---|---|
@@ -64,7 +68,7 @@ Modules for the running kernel are signed with a local `MOK.priv`/`MOK.der` key 
 Containers share the host kernel and do not isolate kernel modules. Test inside a throwaway VM or `virtme-ng` (`vng -r`):
 
 ```bash
-sudo insmod data_structure/container_of.ko
+sudo insmod "bin/x86_64-linux-gcc/debug/$(uname -r)/data_structure/container_of.ko"
 dmesg | tail
 sudo rmmod container_of
 ```
@@ -87,7 +91,7 @@ sudo rmmod container_of
 ```bash
 make debug/debugfs_demo
 mountpoint -q /sys/kernel/debug || sudo mount -t debugfs none /sys/kernel/debug
-sudo insmod debug/debugfs_demo.ko
+sudo insmod "bin/x86_64-linux-gcc/debug/$(uname -r)/debug/debugfs_demo.ko"
 controls=/sys/kernel/debug/debugfs_demo
 sudo cat "$controls/enabled"
 sudo cat "$controls/message"              # EACCES, logged as action=disabled

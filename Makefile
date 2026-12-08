@@ -7,6 +7,7 @@ CROSS_COMPILE ?=
 LLVM ?=
 VMLINUX ?=
 PROFILE ?= debug
+BIN_DIR := bin
 COLUMN_LIMIT ?= 100
 KDIR_SYMLINK_DIRS ?= /usr/src
 MIN_KERNEL_VERSION := 6.12
@@ -155,8 +156,12 @@ KBUILD = $(MAKE) -C '$(KBUILD_DIR)' M='$(CURDIR)' $(MODULE_TOOLCHAIN) PROFILE='$
 	$(if $(filter debug,$(PROFILE)),W=1) $(EXTRA_SYMBOLS)
 LLVM_OBJCOPY = $(filter %/,$(LLVM))llvm-objcopy$(filter -%,$(LLVM))
 OBJCOPY = $(if $(LLVM),$(LLVM_OBJCOPY),$(CROSS_COMPILE)objcopy)
+MODULE_TARGET = $(call kinfo,artifactarch)-linux-$(call kinfo,compiler)
+MODULE_OUTPUT = $(BIN_DIR)/$(MODULE_TARGET)/$(PROFILE)
 
 define finish_modules
+	rel=$$(cat '$(KBUILD_DIR)/include/config/kernel.release') || exit 1; \
+	dest='$(MODULE_OUTPUT)'/"$$rel"; \
 	for ko in $(1); do \
 	    python3 scripts/check-kernel-tree.py elf '$(KBUILD_DIR)' "$$ko" || exit 1; \
 	    if [ '$(PROFILE)' = release ]; then \
@@ -170,6 +175,10 @@ define finish_modules
 	    if [ '$(SIGN)' = 1 ]; then \
 	        sh scripts/sign-module.sh '$(KBUILD_DIR)/scripts/sign-file' \
 	            MOK.priv MOK.der "$$ko" || exit 1; \
+	    fi; \
+	    install -Dm644 "$$ko" "$$dest/$$ko" || exit 1; \
+	    if [ -f "$$ko.debug" ]; then \
+	        install -Dm644 "$$ko.debug" "$$dest/$$ko.debug" || exit 1; \
 	    fi; \
 	done
 endef
@@ -194,7 +203,7 @@ all: | target $(VMLINUX_SYMVERS)
 	@$(call finish_modules,$$(sed 's/\.o$$/.ko/' modules.order))
 	@built=$$(wc -l < modules.order); \
 	rel=$$(cat '$(KBUILD_DIR)/include/config/kernel.release'); \
-	echo "=> $(PROFILE): $$built of $(words $(SAMPLES)) samples built against $$rel"
+	echo "=> $(PROFILE): $$built of $(words $(SAMPLES)) samples in $(MODULE_OUTPUT)/$$rel/"
 	@$(REFRESH)
 
 debug:
@@ -222,7 +231,7 @@ target: | $(VMLINUX_SYMVERS)
 $(SAMPLES): | target $(VMLINUX_SYMVERS)
 	$(KBUILD) $@.ko
 	@$(call finish_modules,$@.ko)
-	@echo "=> $(PROFILE): $@.ko"
+	@echo "=> $(PROFILE): $(MODULE_OUTPUT)/$$(cat '$(KBUILD_DIR)/include/config/kernel.release')/$@.ko"
 
 ifneq ($(VMLINUX_SYMVERS),)
 CHECK_VMLINUX = python3 scripts/check-kernel-tree.py check --min-version $(MIN_KERNEL_VERSION) \
@@ -257,8 +266,8 @@ clean:
 	    -o -name '*.mod.c' -o -name '.*.cmd' -o -name '*.order' -o -name Module.symvers \
 	    -o -name '*.dwo' -o -name '*.gcno' \
 	\) -exec rm -f {} +
-	@rm -rf .kbuild .tmp_versions
-	@echo "=> clean: removed the objects, modules, .ko.debug files and .kbuild/"
+	@rm -rf .kbuild .tmp_versions '$(BIN_DIR)'
+	@echo "=> clean: removed the objects, modules, .ko.debug files, .kbuild/ and $(BIN_DIR)/"
 
 clean-index:
 	@rm -f compile_commands.json compile_commands.json.tmp cscope.files cscope.files.tmp \
@@ -283,7 +292,7 @@ help:
 	    '  index         compile_commands.json with the PROFILE flags, tags and cscope.out' \
 	    '  compdb        compile_commands.json and cscope.files only (tags/cscope separate)' \
 	    '  clean-index   remove compile_commands.json, tags and cscope.*' \
-	    '  clean         remove the objects, modules, .ko.debug files and .kbuild/' \
+	    '  clean         remove the objects, modules, .ko.debug files, .kbuild/ and bin/' \
 	    '  distclean     clean, clean-index, .cache/, tool outputs and the signing key' \
 	    '  format        clang-format sources in place (format-check only checks)' \
 	    '  check-column-limit' \
@@ -301,6 +310,7 @@ help:
 	    '  VMLINUX=0|1                   build vmlinux in .kbuild/ for a configured tree' \
 	    '  SIGN=0|1                      sign modules with MOK.priv (default: 1 on running)' \
 	    '' \
+	    'Modules go in bin/<arch>-linux-<cc>/<profile>/<kernel-release>/.' \
 	    'Goals run in the order given. Variables also come from the environment.'
 
 list:

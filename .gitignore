@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: 0BSD
 
 # Kernel module build artifacts (kbuild)
+/bin/
 *.o
 *.o.*
 *.ko
