@@ -98,14 +98,18 @@ ifeq ($(call kinfo,symvers),vmlinux)
 EXTRA_SYMBOLS := KBUILD_EXTRA_SYMBOLS='$(KTREE)/vmlinux.symvers'
 TARGET_ORIGIN := $(TARGET_ORIGIN); exports from vmlinux.symvers
 else ifeq ($(call kinfo,symvers),none)
-KOBJ := $(CURDIR)/.kbuild/$(call kinfo,id)
-ifneq ($(call kinfo,tools),)
-$(error $(KTREE) was configured with another toolchain \
-	($(subst $(comma), ,$(call kinfo,tools))), \
-	so building vmlinux here would rewrite its configuration)
+VMLINUX_TOOLS := $(call kinfo,tools)
+KOBJ := $(CURDIR)/.kbuild/$(call kinfo,id)$(if $(VMLINUX_TOOLS),-$(call kinfo,compiler))
+VMLINUX_BUILT := $(wildcard $(KOBJ)/obj/vmlinux.symvers)
+ifneq ($(VMLINUX_TOOLS),$(if $(VMLINUX_TOOLS),$(file < $(KOBJ)/toolchain)))
+VMLINUX_STALE := $(VMLINUX_BUILT)
+VMLINUX_BUILT :=
 endif
-ifeq ($(wildcard $(KOBJ)/obj/vmlinux.symvers),)
+ifeq ($(VMLINUX_BUILT),)
 ifneq ($(VMLINUX),1)
+ifneq ($(VMLINUX_STALE),)
+$(error $(KOBJ:$(CURDIR)/%=%) holds a vmlinux built with another toolchain; VMLINUX=1 rebuilds it)
+endif
 $(error $(KTREE) has no Module.symvers or vmlinux.symvers, so the modules cannot be checked \
 	against it; VMLINUX=1 builds vmlinux out of tree in .kbuild/ from its sources and .config)
 endif
@@ -127,9 +131,11 @@ else
 $(error unexpected symvers state '$(call kinfo,symvers)' for $(KTREE))
 endif
 endif
-ifneq ($(and $(call kinfo,retarget),$(filter module vmlinux,$(call kinfo,symvers))),)
-KBUILD_DIR := $(CURDIR)/.kbuild/$(call kinfo,id)-$(call kinfo,compiler)
+ifneq ($(call kinfo,retarget),)
 RETARGET := retarget
+ifneq ($(filter module vmlinux,$(call kinfo,symvers)),)
+KBUILD_DIR := $(CURDIR)/.kbuild/$(call kinfo,id)-$(call kinfo,compiler)
+endif
 endif
 ifneq ($(call kinfo,fallback),)
 FALLBACK_NOTE := $(foreach f,$(subst $(comma), ,$(call kinfo,fallback)),\
@@ -233,9 +239,15 @@ target: | $(VMLINUX_SYMVERS) $(RETARGET)
 
 ifneq ($(RETARGET),)
 .PHONY: retarget
+ifeq ($(KOBJ),)
 retarget:
 	@python3 scripts/check-kernel-tree.py retarget $(if $(KERNEL_NATIVE),--native) \
 	    '$(KTREE)' '$(KBUILD_DIR)' $(MODULE_TOOLCHAIN)
+else
+retarget: | $(VMLINUX_SYMVERS)
+	@python3 scripts/check-kernel-tree.py note $(if $(KERNEL_NATIVE),--native) \
+	    '$(KTREE)' '$(KBUILD_DIR)'
+endif
 endif
 
 $(SAMPLES): | target $(VMLINUX_SYMVERS)
@@ -246,6 +258,7 @@ $(SAMPLES): | target $(VMLINUX_SYMVERS)
 ifneq ($(VMLINUX_SYMVERS),)
 CHECK_VMLINUX = python3 scripts/check-kernel-tree.py check --min-version $(MIN_KERNEL_VERSION) \
 	--arch '$(ARCH)' --release '$(call kinfo,release)' --elf '$(call kinfo,elf)' '$(KOBJ)/obj'
+.PHONY: $(VMLINUX_SYMVERS)
 $(VMLINUX_SYMVERS):
 	@echo "=> vmlinux: building for $(KTREE) in $(KOBJ) from its .config, the tree is only read"
 	rm -rf '$(KOBJ)'
@@ -255,6 +268,7 @@ ifeq ($(KSRC),$(KOBJ)/src)
 	$(MAKE) -C '$(KSRC)' mrproper
 endif
 	cp '$(KTREE)/.config' '$(KOBJ)/obj/.config'
+ifeq ($(VMLINUX_TOOLS),)
 	$(MAKE) -C '$(KSRC)' O='$(KOBJ)/obj' $(MODULE_TOOLCHAIN) syncconfig
 	@if ! cmp -s '$(KTREE)/.config' '$(KOBJ)/obj/.config'; then \
 	    diff '$(KTREE)/.config' '$(KOBJ)/obj/.config' | grep '^[<>]' | head -n 8; \
@@ -262,12 +276,19 @@ endif
 	    echo "the configuration would change with this toolchain; refusing to build"; \
 	    exit 1; \
 	fi
+else
+	@echo "=> vmlinux: adjusting the copied .config to this toolchain"
+	$(MAKE) -C '$(KSRC)' O='$(KOBJ)/obj' $(MODULE_TOOLCHAIN) olddefconfig
+endif
 	$(MAKE) -C '$(KSRC)' O='$(KOBJ)/obj' $(MODULE_TOOLCHAIN) vmlinux modules_prepare
 	@if ! $(CHECK_VMLINUX) > /dev/null; then \
 	    $(CHECK_VMLINUX); \
 	    rm -rf '$(KOBJ)'; \
 	    exit 1; \
 	fi
+ifneq ($(VMLINUX_TOOLS),)
+	@printf '%s\n' '$(VMLINUX_TOOLS)' > '$(KOBJ)/toolchain'
+endif
 endif
 
 clean:
@@ -312,7 +333,8 @@ help:
 	    '' \
 	    'Modules go in bin/<arch>-linux-<cc>/<profile>/<kernel-release>/.' \
 	    'With a compiler other than the one that built KDIR, the modules build against a' \
-	    'copy of KDIR reconfigured for it in .kbuild/.' \
+	    'copy of KDIR reconfigured for it in .kbuild/. VMLINUX=1 builds vmlinux with the' \
+	    'toolchain in use, from a copy of the .config of KDIR adjusted to it.' \
 	    'Tab completion: source scripts/shell-completion.sh in Bash or Zsh.' \
 	    'Inspect sources and indexes with scripts/tools.py --help.' \
 	    'Goals run in the order given. Variables also come from the environment.'

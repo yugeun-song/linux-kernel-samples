@@ -43,7 +43,9 @@ architecture and toolchain before invoking Kbuild and reports incompatibilities.
 example clang for a running kernel built with GCC. The samples then build against
 a copy of `KDIR` reconfigured for that compiler in `.kbuild/`, and the build notes
 that the modules assume a kernel built with it. Load them in a VM that runs that
-kernel.
+kernel. With `VMLINUX=1`, a tree without `Module.symvers` may also have been
+configured with another toolchain: vmlinux is then built in `.kbuild/` with the
+toolchain in use, from a copy of the tree's `.config` adjusted to it.
 
 Run `source scripts/shell-completion.sh` in Bash or Zsh from the repository,
 then use Tab after `make` for goals, build targets and options such as
