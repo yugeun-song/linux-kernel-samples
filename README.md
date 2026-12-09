@@ -43,6 +43,9 @@ Run `source scripts/shell-completion.sh` in Bash or Zsh from the repository,
 then use Tab after `make` for goals, build targets and options such as
 `PROFILE=`. Use `make help` for command descriptions.
 
+With `argcomplete` installed, the same Bash or Zsh script enables Tab completion
+for `./scripts/tools.py` when run from the checkout.
+
 
 ```bash
 make                                     # build and sign all samples (debug profile, one job per CPU)
@@ -50,7 +53,7 @@ make release                             # release profile (.ko.debug split)
 make <theme>/<sample>                    # build one sample, e.g. make data_structure/container_of
 make KDIR=~/kernels/v6.18-arm64          # cross-build against another kernel tree (ARCH/toolchain auto-detected)
 make KDIR=~/bsp/out VMLINUX=1            # build vmlinux out of tree in .kbuild/ when symvers are missing
-make index                               # compile_commands.json, tags, cscope.out
+make compdb                               # export compiler commands for editor tools
 make help                                # all goals and variables
 ```
 
@@ -71,7 +74,7 @@ Goals: `all`, `debug`, `release`, `sanitize` (prints how kernel sanitizers work)
 
 Variables: `PROFILE=debug|release`, `KVER=<release>`, `KDIR=<dir>`, `ARCH=`, `CROSS_COMPILE=`, `LLVM=`, `VMLINUX=0|1`, `SIGN=0|1` (default `1` for the running kernel, `0` otherwise), `KDIR_SYMLINK_DIRS` (default `/usr/src`).
 
-Modules for the running kernel are signed with a local `MOK.priv`/`MOK.der` key pair generated on first build (`make clean` keeps the key; `make distclean` deletes `.cache/`, tool outputs, and the signing key while preserving tracked `.clangd`). Under Secure Boot, enroll once with `sudo mokutil --import MOK.der`.
+Modules for the running kernel are signed with a local `MOK.priv`/`MOK.der` key pair generated on first build (`make clean` and `make distclean` preserve the key). Under Secure Boot, enroll once with `sudo mokutil --import MOK.der`.
 
 ### Loading in a VM
 
@@ -122,9 +125,9 @@ Run `sudo dmesg -w` in a second terminal to watch the file operations. Each writ
 
 ## Verification
 
-- `make format-check check-column-limit` checks formatting and the 100-column limit.
+- Use `python3 scripts/tools.py format-check` for formatting and `python3 scripts/tools.py check-column-limit` for the 100-column limit.
 - Every built `.ko` is checked against the target kernel tree's ELF class, endianness, and machine by `scripts/check-kernel-tree.py elf`.
-- `make index` builds `compile_commands.json` via `scripts/clang-compdb.py` (dropping GCC-only flags clang rejects and normalizing `/usr/src/linux` symlinks), plus `tags` and `cscope.out` (`cscope -bkqu`). `.clangd` disables `UnusedIncludes` for kernel internal header false positives.
+- `make compdb` builds `compile_commands.json` via `scripts/clang-compdb.py` (dropping GCC-only flags clang rejects and normalizing `/usr/src/linux` symlinks), and writes the header paths to `cscope.files`. Use `python3 scripts/tools.py index` to build `tags` and `cscope.out`. `.clangd` disables `UnusedIncludes` for kernel internal header false positives.
 
 ## Writing a sample
 

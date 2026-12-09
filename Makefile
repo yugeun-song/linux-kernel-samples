@@ -10,7 +10,6 @@ LLVM ?=
 VMLINUX ?=
 PROFILE ?= debug
 BIN_DIR := bin
-COLUMN_LIMIT ?= 100
 KDIR_SYMLINK_DIRS ?= /usr/src
 MIN_KERNEL_VERSION := 6.12
 
@@ -189,16 +188,16 @@ COMPDB = python3 scripts/clang-compdb.py --db compile_commands.json --kdir '$(KB
 	--profile '$(PROFILE)' --headers --cscope cscope.files \
 	--symlink-dirs '$(KDIR_SYMLINK_DIRS)' \
 	$(if $(filter $(KOBJ)/src,$(KSRC)),--map '$(KSRC)=$(call kinfo,src)')
-NO_REFRESH_GOALS := index compdb tags cscope cscope.files
+NO_REFRESH_GOALS := compdb
 REFRESH = $(if $(and $(wildcard compile_commands.json),\
 	$(filter-out $(NO_REFRESH_GOALS),$(or $(MAKECMDGOALS),all))), \
 	mv compile_commands.json compile_commands.json.old && \
 	$(KBUILD) compile_commands.json > /dev/null && \
 	$(COMPDB) --previous compile_commands.json.old,:)
 
-.PHONY: all debug release sanitize index clean-index clean distclean format format-check \
-	check-column-limit help list tags cscope cscope.files \
-	compdb target $(SAMPLES) completion-list
+TOOL_GOALS := index tags cscope cscope.files clean-index format format-check check-column-limit
+.PHONY: all debug release sanitize clean distclean help list compdb target $(SAMPLES) \
+	completion-list $(TOOL_GOALS)
 
 all: | target $(VMLINUX_SYMVERS)
 	$(KBUILD) modules
@@ -217,8 +216,6 @@ release:
 sanitize:
 	@echo "=> sanitize: kernel modules take sanitizers from the target kernel config" \
 	    "(CONFIG_KASAN, CONFIG_UBSAN, CONFIG_KCSAN); build against such a tree with KDIR="
-
-index: compdb tags cscope
 
 compdb: all
 	@rm -f compile_commands.json
@@ -271,16 +268,12 @@ clean:
 	@rm -rf .kbuild .tmp_versions '$(BIN_DIR)'
 	@echo "=> clean: removed the objects, modules, .ko.debug files, .kbuild/ and $(BIN_DIR)/"
 
-clean-index:
-	@rm -f compile_commands.json compile_commands.json.tmp cscope.files cscope.files.tmp \
-	    tags cscope.out cscope.in.out cscope.po.out
-	@echo "=> clean-index: removed compile_commands.json, tags and cscope.*"
+$(TOOL_GOALS):
+	@echo "=> $@ moved to scripts/tools.py; see its --help" >&2
+	@exit 1
 
-distclean: clean clean-index
-	@rm -rf .cache gmon.out perf.data perf.data.old uftrace.data uftrace.data.old \
-	    core core.[0-9]* vgcore.[0-9]*
-	@rm -f MOK.der MOK.priv
-	@echo "=> distclean: removed .cache/, tool outputs and the signing key (MOK.der, MOK.priv)"
+distclean: clean
+	@rm -f compile_commands.json compile_commands.json.tmp
 
 help:
 	@printf '%s\n' \
@@ -291,20 +284,15 @@ help:
 	    '  debug         PROFILE=debug: -DDEBUG -g3, no inlining, stack protectors, gcov/kcov' \
 	    '  release       PROFILE=release: kernel flags plus -g, debug info in .ko.debug' \
 	    '  sanitize      explain where kernel sanitizers come from' \
-	    '  index         compile_commands.json with the PROFILE flags, tags and cscope.out' \
 	    '  compdb        compile_commands.json and cscope.files only (tags/cscope separate)' \
-	    '  clean-index   remove compile_commands.json, tags and cscope.*' \
 	    '  clean         remove the objects, modules, .ko.debug files, .kbuild/ and bin/' \
-	    '  distclean     clean, clean-index, .cache/, tool outputs and the signing key' \
-	    '  format        clang-format sources in place (format-check only checks)' \
-	    '  check-column-limit' \
-	    '                lines over $(COLUMN_LIMIT) columns (tab stops from .clang-format)' \
+	    '  distclean     also remove the generated compile database' \
 	    '  list          list the registered samples' \
 	    '  <dir>/<name>  one sample, for example $(firstword $(SAMPLES))' \
 	    '  help          print this help' \
 	    '' \
 	    'variables:' \
-	    '  PROFILE=debug|release         mode for all and index (default debug)' \
+	    '  PROFILE=debug|release         mode for all and compdb (default debug)' \
 	    '  KVER=<release>                kernel release under /lib/modules (default: running)' \
 	    '  KDIR=<dir>                    kernel build tree instead of /lib/modules/KVER/build' \
 	    '  ARCH=, CROSS_COMPILE=, LLVM=  target and toolchain, as in Kbuild (default: KDIR)' \
@@ -313,57 +301,17 @@ help:
 	    '' \
 	    'Modules go in bin/<arch>-linux-<cc>/<profile>/<kernel-release>/.' \
 	    'Tab completion: source scripts/shell-completion.sh in Bash or Zsh.' \
+	    'Inspect sources and indexes with scripts/tools.py --help.' \
 	    'Goals run in the order given. Variables also come from the environment.'
 
 list:
 	@for s in $(SAMPLES); do echo "$$s"; done
 
 completion-list:
-	@printf '%s\n' all debug release sanitize index compdb tags cscope clean-index clean \
-	    distclean format format-check check-column-limit help list target $(SAMPLES) \
+	@printf '%s\n' all debug release sanitize compdb clean \
+	    distclean help list target $(SAMPLES) \
 	    PROFILE=debug PROFILE=release KVER= KDIR= ARCH= CROSS_COMPILE= LLVM=0 LLVM=1 \
 	    VMLINUX=0 VMLINUX=1 SIGN=0 SIGN=1
 
-FIND_FORMAT_SRCS = $(patsubst ./%,%,$(shell \
-	find . -path './.*' -prune -o \( -name '*.[ch]' ! -name '*.mod.c' \) -print 2> /dev/null \
-	    | sort))
-FORMAT_SRCS = $(or $(shell git ls-files -- '*.c' '*.h' 2> /dev/null),$(FIND_FORMAT_SRCS))
-
-format:
-	@clang-format -i $(FORMAT_SRCS)
-	@echo "=> format: $(words $(FORMAT_SRCS)) files formatted in place"
-
-format-check:
-	@clang-format --dry-run --Werror $(FORMAT_SRCS)
-	@echo "=> format-check: $(words $(FORMAT_SRCS)) files already formatted"
-
-check-column-limit:
-	@if ! command -v python3 > /dev/null 2>&1; then \
-	    echo "=> check-column-limit: skipped, python3 not found"; \
-	elif ! command -v clang-format > /dev/null 2>&1; then \
-	    echo "=> check-column-limit: skipped, clang-format not found"; \
-	else \
-	    python3 -I scripts/check-column-limit.py '$(COLUMN_LIMIT)' clang-format \
-	        $(FORMAT_SRCS); \
-	fi
-
-cscope.files: compdb
-
-tags: cscope.files
-	@if command -v ctags > /dev/null 2>&1; then \
-	    grep '^/' cscope.files | ctags -R --exclude=.git --exclude=.cache --exclude=.kbuild \
-	        --exclude='*.mod.c' --exclude=compile_commands.json -L - . && \
-	    echo "=> tags: the repository and $$(grep -c '^/' cscope.files) kernel headers"; \
-	else \
-	    echo "=> tags: skipped, ctags not found"; \
-	fi
-
-cscope: cscope.files
-	@if command -v cscope > /dev/null 2>&1; then \
-	    cscope -bkqu -i cscope.files && \
-	    echo "=> cscope.out: $$(wc -l < cscope.files) files"; \
-	else \
-	    echo "=> cscope.out: skipped, cscope not found"; \
-	fi
 
 endif
