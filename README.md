@@ -39,6 +39,12 @@ Install matching headers if the build reports that this tree is missing. Name a
 different kernel with `KVER=` or `KDIR=`. The build checks the requested release,
 architecture and toolchain before invoking Kbuild and reports incompatibilities.
 
+`LLVM=1` or `CC=` may name another compiler than the one that built `KDIR`, for
+example clang for a running kernel built with GCC. The samples then build against
+a copy of `KDIR` reconfigured for that compiler in `.kbuild/`, and the build notes
+that the modules assume a kernel built with it. Load them in a VM that runs that
+kernel.
+
 Run `source scripts/shell-completion.sh` in Bash or Zsh from the repository,
 then use Tab after `make` for goals, build targets and options such as
 `PROFILE=`. Use `make help` for command descriptions.
@@ -52,6 +58,7 @@ make                                     # build and sign all samples (debug pro
 make release                             # release profile (.ko.debug split)
 make <theme>/<sample>                    # build one sample, e.g. make data_structure/container_of
 make KDIR=~/kernels/v6.18-arm64          # cross-build against another kernel tree (ARCH/toolchain auto-detected)
+make LLVM=1                              # clang modules against a copy of KDIR reconfigured for clang
 make KDIR=~/bsp/out VMLINUX=1            # build vmlinux out of tree in .kbuild/ when symvers are missing
 make compdb                               # export compiler commands for editor tools
 make help                                # all goals and variables

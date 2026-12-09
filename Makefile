@@ -127,13 +127,17 @@ else
 $(error unexpected symvers state '$(call kinfo,symvers)' for $(KTREE))
 endif
 endif
+ifneq ($(and $(call kinfo,retarget),$(filter module vmlinux,$(call kinfo,symvers))),)
+KBUILD_DIR := $(CURDIR)/.kbuild/$(call kinfo,id)-$(call kinfo,compiler)
+RETARGET := retarget
+endif
 ifneq ($(call kinfo,fallback),)
 FALLBACK_NOTE := $(foreach f,$(subst $(comma), ,$(call kinfo,fallback)),\
 	; $(firstword $(subst :, ,$(f))) is missing$(comma) using $(lastword $(subst :, ,$(f))))
 TARGET_ORIGIN := $(TARGET_ORIGIN)$(FALLBACK_NOTE)
 endif
-ifneq ($(call kinfo,tools),)
-TOOLS_NOTE := $(subst $(comma), ,$(call kinfo,tools))
+TOOLS_NOTE := $(filter-out $(if $(RETARGET),cc:% ld:%),$(subst $(comma), ,$(call kinfo,tools)))
+ifneq ($(TOOLS_NOTE),)
 TARGET_ORIGIN := $(TARGET_ORIGIN); toolchain differs from its config: $(TOOLS_NOTE)
 endif
 ifeq ($(call kinfo,elf)$(KOBJ),none)
@@ -222,10 +226,17 @@ compdb: all
 	@$(KBUILD) compile_commands.json > /dev/null
 	@$(COMPDB)
 
-target: | $(VMLINUX_SYMVERS)
+target: | $(VMLINUX_SYMVERS) $(RETARGET)
 	@printf '=> target: KVER=%s ARCH=%s PROFILE=%s (%s)\n' \
 	    "$$(cat '$(KBUILD_DIR)/include/config/kernel.release')" '$(ARCH)$(TOOLCHAIN)' \
 	    '$(PROFILE)' '$(TARGET_ORIGIN)'
+
+ifneq ($(RETARGET),)
+.PHONY: retarget
+retarget:
+	@python3 scripts/check-kernel-tree.py retarget $(if $(KERNEL_NATIVE),--native) \
+	    '$(KTREE)' '$(KBUILD_DIR)' $(MODULE_TOOLCHAIN)
+endif
 
 $(SAMPLES): | target $(VMLINUX_SYMVERS)
 	$(KBUILD) $@.ko
@@ -300,6 +311,8 @@ help:
 	    '  SIGN=0|1                      sign modules with MOK.priv (default: 1 on running)' \
 	    '' \
 	    'Modules go in bin/<arch>-linux-<cc>/<profile>/<kernel-release>/.' \
+	    'With a compiler other than the one that built KDIR, the modules build against a' \
+	    'copy of KDIR reconfigured for it in .kbuild/.' \
 	    'Tab completion: source scripts/shell-completion.sh in Bash or Zsh.' \
 	    'Inspect sources and indexes with scripts/tools.py --help.' \
 	    'Goals run in the order given. Variables also come from the environment.'
