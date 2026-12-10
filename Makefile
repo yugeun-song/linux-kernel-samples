@@ -101,7 +101,7 @@ else ifeq ($(call kinfo,symvers),none)
 VMLINUX_TOOLS := $(call kinfo,tools)
 KOBJ := $(CURDIR)/.kbuild/$(call kinfo,id)$(if $(VMLINUX_TOOLS),-$(call kinfo,compiler))
 VMLINUX_BUILT := $(wildcard $(KOBJ)/obj/vmlinux.symvers)
-ifneq ($(VMLINUX_TOOLS),$(if $(VMLINUX_TOOLS),$(file < $(KOBJ)/toolchain)))
+ifneq ($(VMLINUX_TOOLS),$(if $(VMLINUX_TOOLS),$(shell cat '$(KOBJ)/toolchain' 2>/dev/null)))
 VMLINUX_STALE := $(VMLINUX_BUILT)
 VMLINUX_BUILT :=
 endif
