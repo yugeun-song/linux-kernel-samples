@@ -19,6 +19,7 @@
 #include <linux/jiffies.h>
 #include <linux/kthread.h>
 #include <linux/lockdep.h>
+#include <linux/minmax.h>
 #include <linux/module.h>
 #include <linux/printk.h>
 #include <linux/rcupdate.h>
@@ -55,6 +56,19 @@ static void wait_for_start_barrier(void)
 	}
 }
 
+static void sleep_until_deadline(unsigned int interval_ms)
+{
+	unsigned long now = jiffies;
+	if (time_after_eq(now, gs_stop_jiffies)) {
+		return;
+	}
+
+	unsigned long remaining = gs_stop_jiffies - now;
+	unsigned long timeout = min(msecs_to_jiffies(interval_ms), remaining);
+
+	schedule_timeout_interruptible(timeout);
+}
+
 static int run_rcu_reader(void *mut_data_nullable)
 {
 	wait_for_start_barrier();
@@ -63,17 +77,21 @@ static int run_rcu_reader(void *mut_data_nullable)
 		rcu_read_lock();
 		const int *p = rcu_dereference(gs_value);
 		if (p != NULL) {
-			int before = *p;
+			int before = READ_ONCE(*p);
 
 			pr_info("%s: read start ptr=%p val=%d\n", current->comm, p, before);
 			mdelay(READER_HOLD_MS);
-			int after = *p;
+			int after = READ_ONCE(*p);
 
 			pr_info("%s: read end   ptr=%p val=%d\n", current->comm, p, after);
+			if (after != before) {
+				pr_err("%s: value changed mid-read (%d -> %d)\n", current->comm,
+				       before, after);
+			}
 		}
 		rcu_read_unlock();
 
-		schedule_timeout_interruptible(msecs_to_jiffies(READER_INTERVAL_MS));
+		sleep_until_deadline(READER_INTERVAL_MS);
 	}
 
 	pr_info("%s: done\n", current->comm);
@@ -87,7 +105,7 @@ static int run_rcu_writer(void *mut_data)
 	wait_for_start_barrier();
 
 	while (!kthread_should_stop() && time_before(jiffies, gs_stop_jiffies)) {
-		schedule_timeout_interruptible(msecs_to_jiffies(WRITER_INTERVAL_MS));
+		sleep_until_deadline(WRITER_INTERVAL_MS);
 		if (kthread_should_stop() || time_after_eq(jiffies, gs_stop_jiffies)) {
 			break;
 		}
