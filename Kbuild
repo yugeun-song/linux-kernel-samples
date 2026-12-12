@@ -6,3 +6,4 @@ obj-m += interrupts/danger/
 obj-m += interrupts/concurrency/
 obj-m += data_structure/
 obj-m += debug/
+obj-m += synchronization/rcu/
