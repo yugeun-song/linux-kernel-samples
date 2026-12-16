@@ -89,9 +89,13 @@ def main():
         if action == 'check-column-limit':
             command.add_argument('--limit', type=int, default=100)
     if '_ARGCOMPLETE' in os.environ:
-        import argcomplete
-
-        argcomplete.autocomplete(parser)
+        try:
+            import argcomplete
+        except ModuleNotFoundError as error:
+            if error.name != 'argcomplete':
+                raise
+        else:
+            argcomplete.autocomplete(parser)
     args = parser.parse_args()
     try:
         if args.action == 'clean-index':
