@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: 0BSD
 # Source from Bash or Zsh. Each source adds that checkout to this shell session.
 if [ -n "${ZSH_VERSION-}" ]; then
     eval '_project_completion_source=${(%):-%x}'

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: 0BSD
 """Check kernel sample sources and index an existing Kbuild compile database."""
 
 import argparse

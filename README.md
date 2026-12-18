@@ -29,8 +29,9 @@ the sources.
 | `interrupts/deferred/` | `tasklet`, `bh_workqueue` (6.9+), `workqueue_sample`, `threaded_irq`, `timer_softirq`, `net_rx_softirq` |
 | `interrupts/concurrency/` | `interrupt_competition` (shared IRQ counter protected by `spin_lock_irqsave`) |
 | `interrupts/danger/` | `sleep_in_hardirq_danger`, `sleep_in_softirq_danger` (deliberate atomic-context sleep demos, gated by debugfs) |
+| `synchronization/rcu/` | `rcu_pointer` (RCU-protected pointer updates and grace-period reclamation) |
 | `Kbuild`, `Makefile` | top-level kbuild dispatch and Make interface |
-| `scripts/` | `profile.mk`, `check-kernel-tree.py`, `clang-compdb.py`, `check-column-limit.py`, `sign-module.sh` |
+| `scripts/` | `profile.mk`, `check-kernel-tree.py`, `clang-compdb.py`, `check-column-limit.py`, `sign-module.sh`, `tools.py`, `shell-completion.sh` |
 
 ## Build and run
 
@@ -42,10 +43,10 @@ architecture and toolchain before invoking Kbuild and reports incompatibilities.
 `LLVM=1` or `CC=` may name another compiler than the one that built `KDIR`, for
 example clang for a running kernel built with GCC. The samples then build against
 a copy of `KDIR` reconfigured for that compiler in `.kbuild/`, and the build notes
-that the modules assume a kernel built with it. Load them in a VM that runs that
+that the modules assume a kernel built with that compiler. Load them in a VM that runs that
 kernel. With `VMLINUX=1`, a tree without `Module.symvers` may also have been
 configured with another toolchain: vmlinux is then built in `.kbuild/` with the
-toolchain in use, from a copy of the tree's `.config` adjusted to it.
+toolchain in use, from a copy of the tree's `.config` adjusted to that toolchain.
 
 Run `source scripts/shell-completion.sh` in Bash or Zsh from the repository,
 then use Tab after `make` for goals, build targets and options such as
@@ -53,7 +54,6 @@ then use Tab after `make` for goals, build targets and options such as
 
 With `argcomplete` installed, the same Bash or Zsh script enables Tab completion
 for `./scripts/tools.py` when run from the checkout.
-
 
 ```bash
 make                                     # build and sign all samples (debug profile, one job per CPU)
@@ -68,7 +68,7 @@ make help                                # all goals and variables
 
 ### Build types
 
-`PROFILE` selects `debug` (default) or `release` via `scripts/profile.mk`. Both keep the target kernel's optimization level, tracing hooks (ftrace/kprobes/BTF/dynamic debug), and kernel sanitizers (`KASAN`/`UBSAN`/`KCSAN`). `-Wshadow` is omitted because kernel headers trigger it.
+`PROFILE` selects `debug` (default) or `release` via `scripts/profile.mk`. Both keep the target kernel's optimization level, tracing hooks (ftrace/kprobes/BTF/dynamic debug), and kernel sanitizers (`KASAN`/`UBSAN`/`KCSAN`). `-Wshadow` is omitted because kernel headers trigger `-Wshadow`.
 
 | Aspect | `debug` | `release` |
 |---|---|---|
@@ -101,36 +101,22 @@ sudo rmmod container_of
 
 ### Control access to a debugfs message
 
-`debugfs_demo` needs `CONFIG_DEBUG_FS`. It creates two files under `/sys/kernel/debug/debugfs_demo`.
+`debug/debugfs_demo` requires `CONFIG_DEBUG_FS` and creates two files under `/sys/kernel/debug/debugfs_demo`:
 
-| File | Behavior |
-|---|---|
-| `message` | Read or replace the stored line of up to 62 bytes while enabled. The 64-byte capacity reserves one byte each for the trailing newline and NUL. Write a newline by itself to clear the message. It starts empty. |
-| `enabled` | Read or write the enable state. It starts at `0`. Write `1` to allow message reads and writes or `0` to block them. |
-
-`enabled` accepts exactly `0` or `1`, with an optional trailing newline. An invalid write leaves the enable state unchanged. Disabling access keeps the stored message.
+- `enabled`: starts at `0`; write `1` or `0` (with optional trailing newline) to allow or block access to `message` without clearing the stored message.
+- `message`: starts empty; holds a single line up to 62 bytes (plus newline and NUL) while enabled, or returns `EACCES` when disabled. Write a bare newline to clear the message.
 
 ```bash
 make debug/debugfs_demo
 mountpoint -q /sys/kernel/debug || sudo mount -t debugfs none /sys/kernel/debug
 sudo insmod "bin/x86_64-linux-gcc/debug/$(uname -r)/debug/debugfs_demo.ko"
-controls=/sys/kernel/debug/debugfs_demo
-sudo cat "$controls/enabled"
-sudo cat "$controls/message"              # EACCES, logged as action=disabled
-printf '1\n' | sudo tee "$controls/enabled" >/dev/null
-printf 'hello debugfs\n' | sudo tee "$controls/message" >/dev/null
-sudo cat "$controls/message"
-printf '0\n' | sudo tee "$controls/enabled" >/dev/null
-sudo cat "$controls/message"              # EACCES, logged as action=disabled
-
+printf '1\n' | sudo tee /sys/kernel/debug/debugfs_demo/enabled >/dev/null
+printf 'hello debugfs\n' | sudo tee /sys/kernel/debug/debugfs_demo/message >/dev/null
+sudo cat /sys/kernel/debug/debugfs_demo/message
 sudo rmmod debugfs_demo
 ```
 
-`sudo tee` opens the file with root permissions. Unloading `debugfs_demo` removes the files and discards their values.
-
-Run `sudo dmesg -w` in a second terminal to watch the file operations. Each write logs one result. Reads log their result except when a nonzero request returns zero bytes at EOF. This skips the extra EOF check that `cat` makes after reading a value.
-
-`ret` reports the transferred byte count or a negative kernel error code. The requested byte count appears last as `count`. Successful writes log the input as `data` with control characters escaped. A blocked message read or write returns `EACCES` and logs `action=disabled`. A missing path fails lookup with `ENOENT` before any file callback runs.
+Watch `sudo dmesg -w` to see logged reads, writes, byte counts, and `action=disabled` rejections. Unloading the module removes the files and discards their contents.
 
 ## Verification
 
@@ -140,7 +126,7 @@ Run `sudo dmesg -w` in a second terminal to watch the file operations. Each writ
 
 ## Writing a sample
 
-Create `<theme>/[<group>/]<name>.c` starting with `/* SPDX-License-Identifier: 0BSD */` and `#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt`, use `MODULE_LICENSE("Dual BSD/GPL")` for GPL-compatible exports, and register `obj-m += <name>.o` in the directory's `Kbuild` (which begins with `include $(KBUILD_EXTMOD)/scripts/profile.mk`). Gate optional configs with `ifdef CONFIG_...` in `Kbuild`.
+Create `<theme>/[<group>/]<name>.c` starting with `/* SPDX-License-Identifier: GPL-2.0-only OR 0BSD */` and `#define pr_fmt(fmt) KBUILD_MODNAME ": " fmt`, use `MODULE_LICENSE("Dual BSD/GPL")` for GPL-compatible exports, and register `obj-m += <name>.o` in the directory's `Kbuild` (which begins with `include $(KBUILD_EXTMOD)/scripts/profile.mk`). Gate optional configs with `ifdef CONFIG_...` in `Kbuild`.
 
 ## Coding style
 
@@ -148,4 +134,4 @@ Follows [`c-programming/docs/coding-style.en.md`](https://github.com/yugeun-song
 
 ## License
 
-[0BSD](LICENSE). Every source and build file carries `SPDX-License-Identifier: 0BSD`.
+Kernel module sources carry `SPDX-License-Identifier: GPL-2.0-only OR 0BSD` (`MODULE_LICENSE("Dual BSD/GPL")`). Build files and scripts carry `SPDX-License-Identifier: 0BSD` ([`LICENSE`](LICENSE)).
