@@ -6,7 +6,7 @@ Runnable Linux kernel modules that each isolate one kernel mechanism (data struc
 
 ## Targets
 
-- **Kernel**: Linux `>= 6.12` (tested against 6.18.63 LTS, 7.3, and 7.4-rc2).
+- **Kernel**: Linux `>= 6.12` (tested against 6.18.63 LTS, 7.3.11 LTS, and 7.4-rc2).
 - **Architectures**: `x86_64`, `arm64`, and `riscv64`.
 - **Prerequisites**: target kernel headers (`linux-headers` on Arch, `linux-headers-$(uname -r)` on Debian/Ubuntu, `kernel-devel` on Fedora), C toolchain (GCC or Clang matching `KDIR`), `python3`, and root in a VM to load modules.
 
